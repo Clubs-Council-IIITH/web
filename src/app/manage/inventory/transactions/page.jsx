@@ -38,6 +38,7 @@ function withItemDetails(tx, itemMap, clubMap) {
   return {
     ...tx,
     itemName: item?.name,
+    itemClubid: item?.clubid ?? null,
     itemClubName: item?.clubid ? clubMap[item.clubid] || item.clubid : null,
   };
 }

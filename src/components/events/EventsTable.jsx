@@ -19,6 +19,7 @@ import { DataGrid, GridLogicOperator } from "@mui/x-data-grid";
 import ConfirmDialog from "components/ConfirmDialog";
 import Icon from "components/Icon";
 import Tag from "components/Tag";
+import { clubQuickFilter } from "utils/clubSearch";
 import { stateLabel } from "utils/formatEvent";
 import { ISOtoHuman } from "utils/formatTime";
 
@@ -179,6 +180,11 @@ export default function EventsTable({
             headerName: "Club ID",
             flex: 3,
             valueGetter: (value, row) => row.clubid,
+            // the cell shows the cid, search the club's name as well
+            getApplyQuickFilterFn: clubQuickFilter((row) => [
+              row?.clubid,
+              row?.clubName,
+            ]),
             renderCell: ({ value }) => (
               <Typography
                 variant="body2"

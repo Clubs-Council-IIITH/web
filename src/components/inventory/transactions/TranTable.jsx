@@ -18,6 +18,7 @@ import { DataGrid, GridLogicOperator } from "@mui/x-data-grid";
 
 import ConfirmDialog from "components/ConfirmDialog";
 import Tag from "components/Tag";
+import { clubQuickFilter } from "utils/clubSearch";
 
 const colorMap = {
   incomplete: "default",
@@ -98,6 +99,11 @@ export default function TranTable({
       field: "itemClubName",
       headerName: "Owner Club",
       flex: 3,
+      // the cell shows the owner's name, search both name and cid
+      getApplyQuickFilterFn: clubQuickFilter((row) => [
+        row?.itemClubid,
+        row?.itemClubName,
+      ]),
       renderCell: ({ value }) => (
         <Typography
           variant="body2"
@@ -136,6 +142,11 @@ export default function TranTable({
       field: "clubid",
       headerName: "Club",
       flex: 3,
+      // the cell shows the club's name, search both name and cid
+      getApplyQuickFilterFn: clubQuickFilter((row) => [
+        row?.clubid,
+        row?.clubName,
+      ]),
       renderCell: ({ value, row }) => (
         <Typography
           variant="body2"
@@ -154,7 +165,7 @@ export default function TranTable({
     const quantityCol = {
       field: "quantity",
       headerName: "Qty.",
-      flex: 1,
+      width: 80,
       align: "center",
       headerAlign: "center",
       display: "flex",

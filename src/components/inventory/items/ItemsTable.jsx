@@ -10,6 +10,7 @@ import { Add as AddIcon, Remove as RemoveIcon } from "@mui/icons-material";
 import { DataGrid, GridLogicOperator } from "@mui/x-data-grid";
 
 import { useAuth } from "components/AuthProvider";
+import { clubQuickFilter } from "utils/clubSearch";
 
 import { adjustAvailableQtyAction } from "actions/inventory/items/qty/server_action";
 
@@ -135,6 +136,11 @@ export default function ItemsTable({
             field: "clubid",
             headerName: "Owner / Club",
             flex: 3,
+            // the cell shows the club's name, search both name and cid
+            getApplyQuickFilterFn: clubQuickFilter((row) => [
+              row?.clubid,
+              row?.clubName,
+            ]),
             renderCell: ({ value, row }) => (
               <Typography
                 variant="body2"
@@ -175,7 +181,7 @@ export default function ItemsTable({
       field: "availableQty",
       headerName: "Available",
       description: "Units in storage right now (never more than Net)",
-      flex: isMobile ? null : 3,
+      width: 110,
       align: "center",
       headerAlign: "center",
       valueGetter: (value, row) =>
@@ -202,7 +208,7 @@ export default function ItemsTable({
       field: "netQty",
       headerName: "Net Qty",
       description: "Units clubs are allowed to borrow",
-      flex: isMobile ? null : 2,
+      width: 100,
       align: "center",
       headerAlign: "center",
       valueGetter: (value, row) => row?.netQty ?? 0,
@@ -212,7 +218,7 @@ export default function ItemsTable({
       field: "totalQty",
       headerName: "Total Qty",
       description: "Every unit owned, including ones not lent out to clubs",
-      flex: isMobile ? null : 2,
+      width: 100,
       align: "center",
       headerAlign: "center",
       valueGetter: (value, row) => row?.totalQty ?? 0,

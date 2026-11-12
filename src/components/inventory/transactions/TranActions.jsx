@@ -26,6 +26,7 @@ import { useToast } from "components/Toast";
 import { approveSLOTransactionAction } from "actions/inventory/transactions/approve_slo/server_action";
 import { approveClubTransactionAction } from "actions/inventory/transactions/approve_club/server_action";
 import { rejectTransactionAction } from "actions/inventory/transactions/reject/server_action";
+import { remindTransactionAction } from "actions/inventory/transactions/remind/server_action";
 import { markBorrowedAction } from "actions/inventory/transactions/mark_borrowed/server_action";
 import { returnTransactionAction } from "actions/inventory/transactions/return/server_action";
 import { cancelTransactionAction } from "actions/inventory/transactions/cancel/server_action";
@@ -119,7 +120,7 @@ export function ApproveClubTransaction({ tid, sx }) {
     setLoading(false);
     setDialog(false);
     if (res.ok) {
-      triggerToast({ title: "Approved!", messages: ["Request forwarded to SLO."], severity: "success" });
+      triggerToast({ title: "Approved!", messages: ["Request forwarded to SLO and CC."], severity: "success" });
       router.refresh();
     } else {
       triggerToast({ ...res.error, severity: "error" });
@@ -141,7 +142,7 @@ export function ApproveClubTransaction({ tid, sx }) {
       <ConfirmDialog
         open={dialog}
         title="Approve cross-club borrow?"
-        description="This will forward the request to SLO for final approval."
+        description="This will forward the request to SLO and CC for final approval."
         onConfirm={handle}
         onClose={() => setDialog(false)}
         confirmProps={{ color: "success" }}
@@ -152,7 +153,7 @@ export function ApproveClubTransaction({ tid, sx }) {
 }
 
 // ---------------------------------------------------------------------------
-// SLO approval (pending_slo → approved_slo)
+// SLO / CC approval (pending_slo → approved_slo)
 // ---------------------------------------------------------------------------
 
 export function ApproveSloTransaction({ tid, sx }) {
@@ -173,7 +174,7 @@ export function ApproveSloTransaction({ tid, sx }) {
     setLoading(false);
     setDialog(false);
     if (res.ok) {
-      triggerToast({ title: "Approved!", messages: ["Transaction approved by SLO."], severity: "success" });
+      triggerToast({ title: "Approved!", messages: ["Transaction approved."], severity: "success" });
       router.refresh();
     } else {
       triggerToast({ ...res.error, severity: "error" });
@@ -190,7 +191,7 @@ export function ApproveSloTransaction({ tid, sx }) {
         disabled={loading}
         sx={sx}
       >
-        Approve (SLO)
+        Approve (SLO/CC)
       </Button>
 
       <Dialog open={dialog} onClose={() => setDialog(false)} fullWidth maxWidth="sm">
@@ -201,7 +202,7 @@ export function ApproveSloTransaction({ tid, sx }) {
           </DialogContentText>
           <TextField
             autoFocus
-            label="SLO Comment (optional)"
+            label="SLO/CC Comment (optional)"
             fullWidth
             multiline
             minRows={2}
@@ -566,6 +567,62 @@ export function CancelTransaction({ tid, sx }) {
         onClose={() => setDialog(false)}
         confirmProps={{ color: "warning" }}
         confirmText="Yes, cancel it"
+      />
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Reminder (pending_club / pending_slo)
+// ---------------------------------------------------------------------------
+
+/**
+ * Nudge whoever the transaction is waiting on. `target` names them for the
+ * confirmation, e.g. "Music Club" (the item's owner) or "SLO and CC".
+ */
+export function RemindTransaction({ tid, sx, target = "the approvers" }) {
+  const router = useRouter();
+  const { triggerToast } = useToast();
+  const [dialog, setDialog] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  const handle = async () => {
+    setLoading(true);
+    const res = await remindTransactionAction(tid);
+    setLoading(false);
+    setDialog(false);
+    if (res.ok) {
+      triggerToast({
+        title: "Success!",
+        messages: ["Reminder Sent!"],
+        severity: "success",
+      });
+      router.refresh();
+    } else {
+      triggerToast({ ...res.error, severity: "error" });
+    }
+  };
+
+  return (
+    <>
+      <Button
+        variant="contained"
+        color="secondary"
+        startIcon={<Icon variant="notifications-outline" />}
+        onClick={() => setDialog(true)}
+        disabled={loading}
+        sx={sx}
+      >
+        Send Reminder
+      </Button>
+      <ConfirmDialog
+        open={dialog}
+        title={`Do you really want to send a reminder to ${target}?`}
+        description="Avoid sending multiple reminders in a short period. This action cannot be undone."
+        onConfirm={handle}
+        onClose={() => setDialog(false)}
+        confirmProps={{ color: "success" }}
+        confirmText="Yes"
       />
     </>
   );

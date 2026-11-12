@@ -28,12 +28,14 @@ import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 
 import { useAuth } from "components/AuthProvider";
 import ConfirmDialog from "components/ConfirmDialog";
+import TranPOC from "components/inventory/transactions/TranPOC";
 import { useToast } from "components/Toast";
 import { ISOtoHuman } from "utils/formatTime";
 
 import { createTransactionAction } from "actions/inventory/transactions/create/server_action";
 import { editTransactionAction } from "actions/inventory/transactions/edit/server_action";
 import { submitTransactionAction } from "actions/inventory/transactions/submit/server_action";
+import { saveUserPhone } from "actions/users/save/phone/server_action";
 
 // Display names for cc / slo when they request in their own name
 const ADMIN_REQUESTER_NAMES = { cc: "Clubs Council", slo: "SLO" };
@@ -45,7 +47,6 @@ export default function TransactionForm({
   items = [],
   events = [],
   clubs = [],
-  pocs = [],
   existingTransactions = [],
   submitLabel = "Submit Request",
 }) {
@@ -54,6 +55,8 @@ export default function TransactionForm({
   const { triggerToast } = useToast();
   const [loading, setLoading] = useState(false);
   const [cancelDialog, setCancelDialog] = useState(false);
+  // whether the chosen point of contact already has a phone number saved
+  const [hasPhone, setHasPhone] = useState(true);
 
   const normalizedDefaults = useMemo(
     () => ({
@@ -105,6 +108,14 @@ export default function TransactionForm({
     return isAdmin ? [own, ...others] : [own];
   }, [clubs, user?.uid, user?.role, isAdmin]);
 
+  // The point of contact comes from the requesting club's members
+  const pocClubid =
+    action === "edit"
+      ? defaultValues?.clubid
+      : canPickClub
+        ? selectedClubid
+        : user?.uid;
+
   const selectedClubName =
     action === "edit"
       ? defaultValues?.clubName || selectedClubid
@@ -130,6 +141,10 @@ export default function TransactionForm({
   // club, and switch the event link off if the club has no events at all.
   const handleClubChange = (onChange) => (e) => {
     onChange(e);
+    // the point of contact has to belong to the club it is requested for
+    setValue("poc", "");
+    setValue("poc_phone", "");
+    setHasPhone(true);
     const nextEvents = eventsForClub(e.target.value);
     if (!nextEvents.some((ev) => ev._id === selectedEventId)) {
       setValue("eventid", "");
@@ -191,6 +206,22 @@ export default function TransactionForm({
     try {
       const linkedEvent = events.find((e) => e._id === formData.eventid);
 
+      // a point of contact without a saved phone number gives one here
+      if (formData.poc && !hasPhone && formData.poc_phone) {
+        const phoneRes = await saveUserPhone({
+          uid: formData.poc,
+          phone: formData.poc_phone,
+        });
+        if (!phoneRes.ok) {
+          triggerToast({
+            title: phoneRes.error?.title || "Error saving phone number",
+            messages: phoneRes.error?.messages || ["Failed to save the phone number."],
+            severity: "error",
+          });
+          return;
+        }
+      }
+
       if (action === "edit") {
         const details = {
           tid: id,
@@ -201,6 +232,7 @@ export default function TransactionForm({
           eventid: formData.useEvent ? formData.eventid : null,
           eventName: formData.useEvent && linkedEvent ? linkedEvent.name : null,
           storageLocation: formData.storageLocation || null,
+          poc: formData.poc || null,
           remarks: formData.remarks || null,
         };
 
@@ -243,6 +275,7 @@ export default function TransactionForm({
         eventid: formData.useEvent ? formData.eventid : null,
         eventName: formData.useEvent && linkedEvent ? linkedEvent.name : null,
         storageLocation: formData.storageLocation || null,
+        poc: formData.poc || null,
         remarks: formData.remarks || null,
       };
 
@@ -734,30 +767,14 @@ export default function TransactionForm({
 
             <Grid container spacing={2} size={12}>
               {/* point of contact */}
-              {pocs.length > 0 ? (
-                <Grid size={12}>
-                  <Controller
-                    name="poc"
-                    control={control}
-                    render={({ field }) => (
-                      <FormControl fullWidth>
-                        <InputLabel id="tran-poc-label">Point of Contact</InputLabel>
-                        <Select
-                          {...field}
-                          labelId="tran-poc-label"
-                          label="Point of Contact"
-                        >
-                          {pocs.map((poc) => (
-                            <MenuItem key={poc.uid} value={poc.uid}>
-                              {poc.name}
-                            </MenuItem>
-                          ))}
-                        </Select>
-                      </FormControl>
-                    )}
-                  />
-                </Grid>
-              ) : null}
+              <Grid size={12}>
+                <TranPOC
+                  control={control}
+                  cid={pocClubid}
+                  hasPhone={hasPhone}
+                  setHasPhone={setHasPhone}
+                />
+              </Grid>
 
               <Grid size={12}>
                 <Controller
@@ -795,7 +812,7 @@ export default function TransactionForm({
                       label="Remarks (optional)"
                       multiline
                       minRows={3}
-                      helperText="Any additional notes for the SLO reviewer"
+                      helperText="Any additional notes for the SLO / CC reviewer"
                     />
                   )}
                 />

@@ -100,6 +100,7 @@ export default async function EditTransactionPage(props) {
     eventid: transaction.eventid ?? "",
     purpose: transaction.purpose ?? "",
     storageLocation: transaction.storageLocation ?? "",
+    poc: transaction.poc ?? "",
     remarks: transaction.remarks ?? "",
   };
 

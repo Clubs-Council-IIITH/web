@@ -94,6 +94,7 @@ export const CREATE_TRANSACTION = gql`
       eventid
       eventName
       user
+      poc
       remarks
       photoBefore
       photoAfter
@@ -192,6 +193,13 @@ export const REJECT_TRANSACTION = gql`
         state
       }
     }
+  }
+`;
+
+/** Remind whoever a pending transaction is waiting on (owner club / SLO and CC). */
+export const REMIND_TRANSACTION = gql`
+  mutation RemindTransaction($tid: String!) {
+    remindTransaction(tid: $tid)
   }
 `;
 

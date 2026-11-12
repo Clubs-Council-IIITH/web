@@ -1,7 +1,8 @@
-import { Box, Divider, Grid, Typography } from "@mui/material";
+import { Box, CardActionArea, Divider, Grid, Typography } from "@mui/material";
 
 import { getClient } from "gql/client";
 import { GET_USER } from "gql/queries/auth";
+import { GET_ALL_CLUB_IDS } from "gql/queries/clubs";
 import {
   GET_ALL_TRANSACTIONS,
   GET_FULL_ITEM,
@@ -10,6 +11,8 @@ import {
 import { getFile } from "utils/files";
 
 import ActionPalette from "components/ActionPalette";
+import ButtonLink from "components/Link";
+import MemberListItem from "components/members/MemberListItem";
 import {
   ApproveClubTransaction,
   ApproveSloTransaction,
@@ -18,6 +21,7 @@ import {
   EditTransaction,
   MarkBorrowed,
   RejectTransaction,
+  RemindTransaction,
   ReturnTransaction,
   SubmitTransaction,
 } from "components/inventory/transactions/TranActions";
@@ -67,7 +71,22 @@ export default async function ManageTransactionID(props) {
     );
   }
 
-  const actions = getActions(transaction, userMeta, item?.clubid);
+  // Name of the item's owner, shown when reminding them to approve
+  let ownerName = null;
+  if (item?.clubid) {
+    if (item.clubid === "cc") ownerName = "Clubs Council";
+    else if (item.clubid === "slo") ownerName = "SLO";
+    else {
+      const { data: { allClubs = [] } = {} } = await getClient().query(
+        GET_ALL_CLUB_IDS,
+        {},
+      );
+      ownerName =
+        allClubs.find((c) => c.cid === item.clubid)?.name ?? item.clubid;
+    }
+  }
+
+  const actions = getActions(transaction, userMeta, item?.clubid, ownerName);
 
   // Photos are only visible to CC, SLO, the item's owning club, and the
   // requesting (borrowing) club.
@@ -155,6 +174,25 @@ export default async function ManageTransactionID(props) {
               </Typography>
             </Grid>
 
+            {transaction?.poc && (
+              <Grid size={12}>
+                <Typography variant="overline" color="text.secondary">
+                  Point of Contact
+                </Typography>
+                <CardActionArea
+                  component={ButtonLink}
+                  href={`/profile/${transaction.poc}`}
+                  sx={{
+                    display: "block",
+                    textDecoration: "none",
+                    maxWidth: "max-content",
+                  }}
+                >
+                  <MemberListItem uid={transaction.poc} />
+                </CardActionArea>
+              </Grid>
+            )}
+
             <Grid size={{ xs: 12, sm: 6 }}>
               <Typography variant="overline" color="text.secondary">
                 Borrow date
@@ -220,7 +258,7 @@ export default async function ManageTransactionID(props) {
             {transaction?.status?.sloComment && (
               <Grid size={12}>
                 <Typography variant="overline" color="text.secondary">
-                  SLO Comment
+                  SLO/CC Comment
                 </Typography>
                 <Typography variant="body2" sx={{ mt: 0.5 }}>
                   {transaction.status.sloComment}
@@ -261,7 +299,7 @@ export default async function ManageTransactionID(props) {
  * Derive the list of action button components based on current state + role.
  * Returns an array of { component, props } objects.
  */
-function getActions(transaction, user, itemClubid) {
+function getActions(transaction, user, itemClubid, ownerName) {
   const state = transaction?.status?.state;
   const role = user?.role;
   const uid = user?.uid;
@@ -294,8 +332,29 @@ function getActions(transaction, user, itemClubid) {
     actions.push({ component: SubmitTransaction, props: {} });
   }
 
+  // Remind whoever the request is waiting on. At pending_club that is the
+  // item's owner (the requesting club, or cc / slo nudging them, may send
+  // it, the owner themselves has no use for it). At pending_slo it is SLO and
+  // CC, so only the requester sends it.
+  if (
+    state === "pending_club" &&
+    itemClubid !== userClubid &&
+    (isOwner || ["cc", "slo"].includes(role))
+  ) {
+    actions.push({
+      component: RemindTransaction,
+      props: { target: ownerName || "the item's owner" },
+    });
+  }
+  if (state === "pending_slo" && isOwner) {
+    actions.push({
+      component: RemindTransaction,
+      props: { target: "SLO and CC" },
+    });
+  }
+
   // The item's owner approves a cross-club borrow (a club, or cc when the
-  // item is registered under cc); slo can step in. cc has no say otherwise.
+  // item is registered under cc), slo can step in. cc has no say otherwise.
   if (
     state === "pending_club" &&
     (itemClubid === userClubid || role === "slo")
@@ -304,8 +363,8 @@ function getActions(transaction, user, itemClubid) {
     actions.push({ component: RejectTransaction, props: {} });
   }
 
-  // SLO approval / rejection is SLO's alone
-  if (state === "pending_slo" && role === "slo") {
+  // SLO / CC approval and rejection
+  if (state === "pending_slo" && ["cc", "slo"].includes(role)) {
     actions.push({ component: ApproveSloTransaction, props: {} });
     actions.push({ component: RejectTransaction, props: {} });
   }

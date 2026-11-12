@@ -155,6 +155,7 @@ export const GET_FULL_TRANSACTION = gql`
       eventName
       user
       remarks
+      poc
       photoBefore
       photoAfter
       photosRequired
