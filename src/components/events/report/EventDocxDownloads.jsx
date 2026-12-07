@@ -20,7 +20,7 @@ import { saveAs } from "file-saver";
 import { Button } from "@mui/material";
 
 import Icon from "components/Icon";
-import { PUBLIC_URL } from "utils/files";
+import { getFile, PUBLIC_URL } from "utils/files";
 import { audienceLabels, getMergedLocations } from "utils/formatEvent";
 import { formatDateTime } from "utils/formatTime";
 
@@ -86,6 +86,13 @@ export function DownloadEventReportDocx({
     const lifeLogoBuffer = await fetchImageBuffer(LifeLogo);
     const IIITLogoBuffer = await fetchImageBuffer(IIITLogo);
     const ccLogoBuffer = await fetchImageBuffer(CCLogo);
+    const eventPhotoBuffers = (
+      await Promise.all(
+        (eventReport?.photos || []).map((photo) =>
+          fetchImageBuffer(getFile(photo, true)).catch(() => null),
+        ),
+      )
+    ).filter(Boolean);
 
     const doc = new Document({
       styles: {
@@ -779,6 +786,31 @@ export function DownloadEventReportDocx({
                 }),
               ],
             }),
+            ...(eventPhotoBuffers.length > 0
+              ? [
+                  new Paragraph({
+                    text: "Event Photos",
+                    heading: "Heading2",
+                  }),
+                  ...eventPhotoBuffers.map(
+                    (buffer) =>
+                      new Paragraph({
+                        spacing: {
+                          after: 200,
+                        },
+                        children: [
+                          new ImageRun({
+                            data: buffer,
+                            transformation: {
+                              width: 400,
+                              height: 260,
+                            },
+                          }),
+                        ],
+                      }),
+                  ),
+                ]
+              : []),
 
             new Paragraph({
               text: "Event Summary",

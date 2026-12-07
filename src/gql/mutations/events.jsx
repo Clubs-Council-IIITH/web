@@ -77,6 +77,7 @@ export const ADD_EVENT_REPORT = gql`
       prizesBreakdown
       winners
       photosLink
+      photos
       feedbackCc
       feedbackCollege
       submittedBy
@@ -95,6 +96,7 @@ export const EDIT_EVENT_REPORT = gql`
       prizesBreakdown
       winners
       photosLink
+      photos
       feedbackCc
       feedbackCollege
       submittedBy
