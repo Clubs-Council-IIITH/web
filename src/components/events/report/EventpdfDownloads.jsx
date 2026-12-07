@@ -16,6 +16,7 @@ import { PUBLIC_URL } from "utils/files";
 import {
   audienceLabels,
   billsStateLabel,
+  getMergedLocations,
   locationLabel,
   stateLabel,
 } from "utils/formatEvent";
@@ -314,32 +315,17 @@ export function DownloadEventReport({
         </div>
         <div class="section">
             <h2>Venue Information</h2>
-            <p><strong>Mode:</strong> ${
-              event?.mode
-                ? event.mode.charAt(0).toUpperCase() + event.mode.slice(1)
-                : "Unknown"
-            }</p>
-            ${
-              event?.mode !== "online"
-                ? event?.location?.length
-                  ? `
+            ${(() => {
+              const locations = getMergedLocations(event);
+              return locations.length
+                ? `
                   <p><strong>Locations:</strong></p>
                     <ul>
-                        ${event.location
-                          .map(
-                            (venue) =>
-                              `<li>${
-                                venue === "other"
-                                  ? event.otherLocation || "Other"
-                                  : locationLabel(venue)?.name || "Unknown"
-                              }</li>`,
-                          )
-                          .join("")}
+                        ${locations.map((loc) => `<li>${loc}</li>`).join("")}
                     </ul>
                     `
-                  : `<p class="no-data">No venue information available.</p>`
-                : ""
-            }
+                : `<p class="no-data">No venue information available.</p>`;
+            })()}
         </div>
 
         

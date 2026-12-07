@@ -21,7 +21,7 @@ import { Button } from "@mui/material";
 
 import Icon from "components/Icon";
 import { PUBLIC_URL } from "utils/files";
-import { audienceLabels, locationLabel } from "utils/formatEvent";
+import { audienceLabels, getMergedLocations } from "utils/formatEvent";
 import { formatDateTime } from "utils/formatTime";
 
 const LifeLogo = "/assets/life-logo-full-color-light.png";
@@ -635,45 +635,35 @@ export function DownloadEventReportDocx({
               text: "Venue Information",
               heading: "Heading2",
             }),
-            new Paragraph({
-              children: [
-                new TextRun({
-                  text: "Mode: ",
-                  bold: true,
-                }),
-                new TextRun({
-                  text: `${
-                    event?.mode
-                      ? event.mode.charAt(0).toUpperCase() + event.mode.slice(1)
-                      : "Unknown"
-                  }`,
-                }),
-              ],
-            }),
-            ...(event?.location?.length
-              ? event.location.map(
-                  (venue) =>
-                    new Paragraph({
-                      text:
-                        venue === "other"
-                          ? event.otherLocation || "Other"
-                          : locationLabel(venue)?.name || "Unknown",
-                      bullet: {
-                        level: 0,
-                      },
-                    }),
-                )
-              : event?.mode !== "online"
-                ? [
-                    new Paragraph({
-                      text: "No venue information available.",
-                      italics: true,
-                      bullet: {
-                        level: 0,
-                      },
-                    }),
-                  ]
-                : ""),
+            ...(getMergedLocations(event).length
+              ? [
+                  new Paragraph({
+                    children: [
+                      new TextRun({
+                        text: "Locations:",
+                        bold: true,
+                      }),
+                    ],
+                  }),
+                  ...getMergedLocations(event).map(
+                    (loc) =>
+                      new Paragraph({
+                        text: loc,
+                        bullet: {
+                          level: 0,
+                        },
+                      }),
+                  ),
+                ]
+              : [
+                  new Paragraph({
+                    text: "No venue information available.",
+                    italics: true,
+                    bullet: {
+                      level: 0,
+                    },
+                  }),
+                ]),
 
             new Paragraph({
               text: "Prizes",
