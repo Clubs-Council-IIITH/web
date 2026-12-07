@@ -6,13 +6,15 @@ import {
   Page,
   PDFDownloadLink,
   StyleSheet,
+  Text,
+  View,
 } from "@react-pdf/renderer";
 import Html from "react-pdf-html";
 
 import { Button } from "@mui/material";
 
 import Icon from "components/Icon";
-import { PUBLIC_URL } from "utils/files";
+import { getFile, PUBLIC_URL } from "utils/files";
 import {
   audienceLabels,
   billsStateLabel,
@@ -76,7 +78,7 @@ export function DownloadEventReport({
       })) || [];
   }
 
-  const htmlContent = `
+  const reportStyles = `
     <style>
         .report-container {
             margin-top: -40px;
@@ -183,6 +185,10 @@ export function DownloadEventReport({
             width: 50px;
         }
     </style>
+  `;
+
+  const htmlBeforePhotos = `
+    ${reportStyles}
     <div class="report-container">
         <h1>Event Report: ${event?.name || "Unnamed Event"}</h1>
         <p class="submitted_on"><strong>Submitted On:</strong> ${
@@ -385,6 +391,12 @@ export function DownloadEventReport({
             <h2>Photos/Videos Link</h2>
             <a href="${eventReport?.photosLink}">${eventReport?.photosLink}</a>
         </div>
+    </div>
+    `;
+
+  const htmlAfterPhotos = `
+    ${reportStyles}
+    <div class="report-container" style="margin-top: 0;">
         <div class="section">
             <h2>Event Summary</h2>
             <p>${
@@ -418,15 +430,6 @@ export function DownloadEventReport({
             }</p>
 
         </div>
-
-        <div class="footer">
-            <p>Report Generated on ${ISOtoHuman(
-              new Date().toISOString(),
-              false,
-              true,
-              true,
-            )}</p>
-        </div>
     </div>
     `;
   const styles = StyleSheet.create({
@@ -452,6 +455,35 @@ export function DownloadEventReport({
       width: 110,
       height: "auto",
     },
+    photosSection: {
+      marginTop: 12,
+      paddingHorizontal: 20,
+    },
+    photosHeading: {
+      color: "#2e74b5",
+      fontSize: 16,
+      fontWeight: "bold",
+      marginBottom: 8,
+      borderBottomWidth: 1,
+      borderBottomColor: "#ddd",
+      paddingBottom: 4,
+    },
+    photosGrid: {
+      display: "flex",
+      flexDirection: "column",
+      gap: 12,
+    },
+    eventPhoto: {
+      width: "100%",
+      maxHeight: 260,
+      objectFit: "contain",
+    },
+    footer: {
+      textAlign: "center",
+      marginTop: 24,
+      fontSize: 11,
+      color: "#888",
+    },
   });
 
   const pdfDoc = (
@@ -465,7 +497,27 @@ export function DownloadEventReport({
           )}
           <Image src={IIITLogo} style={styles.logo3} alt="IIITH Logo" />
         </div>
-        <Html>{htmlContent}</Html>
+        <Html>{htmlBeforePhotos}</Html>
+        {eventReport?.photos?.length > 0 && (
+          <View style={styles.photosSection} wrap={false}>
+            <Text style={styles.photosHeading}>Event Photos</Text>
+            <View style={styles.photosGrid}>
+              {eventReport.photos.map((photo, idx) => (
+                <Image
+                  key={idx}
+                  src={getFile(photo, true)}
+                  style={styles.eventPhoto}
+                  alt={`Event photo ${idx + 1}`}
+                />
+              ))}
+            </View>
+          </View>
+        )}
+        <Html>{htmlAfterPhotos}</Html>
+        <Text style={styles.footer}>
+          Report Generated on{" "}
+          {ISOtoHuman(new Date().toISOString(), false, true, true)}
+        </Text>
       </Page>
     </Document>
   );

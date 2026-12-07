@@ -318,6 +318,7 @@ export const GET_EVENT_REPORT = gql`
       prizesBreakdown
       winners
       photosLink
+      photos
       feedbackCc
       feedbackCollege
       submittedBy

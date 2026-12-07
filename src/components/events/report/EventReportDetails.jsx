@@ -28,6 +28,7 @@ import Icon from "components/Icon";
 import ButtonLink from "components/Link";
 import MemberListItem from "components/members/MemberListItem";
 import { canEditReport } from "utils/eventReportAuth";
+import { getFile } from "utils/files";
 import { audienceLabels, locationLabel } from "utils/formatEvent";
 
 const DateTime = dynamic(() => import("components/DateTime"), { ssr: false });
@@ -386,6 +387,47 @@ export function EventReportDetails({
               </a>
             </Typography>
           </Box>
+          {eventReport?.photos?.length > 0 && (
+            <Box
+              sx={{
+                mt: 2,
+              }}
+            >
+              <Typography variant="overline">Event Photos</Typography>
+              <Box
+                sx={{
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "flex-start",
+                  gap: 1.5,
+                  mt: 1,
+                }}
+              >
+                {eventReport.photos.map((photo, idx) => (
+                  <a
+                    key={idx}
+                    href={getFile(photo, true)}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <Box
+                      component="img"
+                      src={getFile(photo, true)}
+                      alt={`Event photo ${idx + 1}`}
+                      sx={{
+                        width: 140,
+                        height: 105,
+                        objectFit: "cover",
+                        borderRadius: 1,
+                        border: "1px solid",
+                        borderColor: "divider",
+                      }}
+                    />
+                  </a>
+                ))}
+              </Box>
+            </Box>
+          )}
         </Grid>
       </Grid>
       <Grid

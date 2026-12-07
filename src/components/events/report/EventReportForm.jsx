@@ -41,9 +41,11 @@ import { renderTimeViewClock } from "@mui/x-date-pickers/timeViewRenderers";
 import { useAuth } from "components/AuthProvider";
 import ConfirmDialog from "components/ConfirmDialog";
 import EventBudget from "components/events/EventBudget";
+import FileUpload from "components/FileUpload";
 import Icon from "components/Icon";
 import MemberListItem from "components/members/MemberListItem";
 import { useToast } from "components/Toast";
+import { uploadImageFile } from "utils/files";
 
 import { getActiveClubIds } from "actions/clubs/ids/server_action";
 import { createEventReportAction } from "actions/events/report/create/server_action";
@@ -99,6 +101,8 @@ export default function EventReportForm({
     defaultValues: {
       ...defaultValues,
       ...defaultReportValues,
+      photo1: defaultReportValues?.photos?.[0] || null,
+      photo2: defaultReportValues?.photos?.[1] || null,
     },
   });
 
@@ -203,9 +207,98 @@ export default function EventReportForm({
     },
   };
 
+  async function getFileSignature(file) {
+    if (typeof window !== "undefined" && window.crypto?.subtle) {
+      const buffer = await file.arrayBuffer();
+      const hashBuffer = await window.crypto.subtle.digest("SHA-256", buffer);
+      return Array.from(new Uint8Array(hashBuffer))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+    }
+    return `${file.name}:${file.size}:${file.lastModified}`;
+  }
+
+  async function resolvePhotoField(fieldValue, eventId, index) {
+    if (typeof fieldValue === "string" && fieldValue.trim()) {
+      return fieldValue.trim();
+    }
+    if (Array.isArray(fieldValue) && fieldValue.length > 0) {
+      if (typeof fieldValue[0] === "string" && fieldValue[0].trim()) {
+        return fieldValue[0].trim();
+      }
+      return await uploadImageFile(
+        fieldValue[0],
+        `event_report_${eventId}_photo${index}_${Date.now()}`,
+        0.3,
+      );
+    }
+    return null;
+  }
+
   async function onSubmit(formData) {
     setLoading(true);
     try {
+      const hasPhoto1 =
+        (typeof formData.photo1 === "string" && formData.photo1.trim()) ||
+        (Array.isArray(formData.photo1) && formData.photo1.length > 0);
+      const hasPhoto2 =
+        (typeof formData.photo2 === "string" && formData.photo2.trim()) ||
+        (Array.isArray(formData.photo2) && formData.photo2.length > 0);
+
+      if (!hasPhoto1 || !hasPhoto2) {
+        triggerToast({
+          title: "Photos Required",
+          messages: ["Please upload both required event photos."],
+          severity: "error",
+        });
+        setLoading(false);
+        return;
+      }
+
+      const file1 =
+        Array.isArray(formData.photo1) && formData.photo1[0] instanceof File
+          ? formData.photo1[0]
+          : null;
+      const file2 =
+        Array.isArray(formData.photo2) && formData.photo2[0] instanceof File
+          ? formData.photo2[0]
+          : null;
+
+      if (file1 && file2) {
+        const sameName =
+          file1.name.trim().toLowerCase() === file2.name.trim().toLowerCase();
+        const [sig1, sig2] = await Promise.all([
+          getFileSignature(file1),
+          getFileSignature(file2),
+        ]);
+        if (sameName || sig1 === sig2) {
+          triggerToast({
+            title: "Duplicate Photos",
+            messages: [
+              "Please upload two different event photos (duplicate filename or image detected).",
+            ],
+            severity: "error",
+          });
+          setLoading(false);
+          return;
+        }
+      }
+
+      const [photo1Url, photo2Url] = await Promise.all([
+        resolvePhotoField(formData.photo1, id, 1),
+        resolvePhotoField(formData.photo2, id, 2),
+      ]);
+
+      if (!photo1Url || !photo2Url || photo1Url === photo2Url) {
+        triggerToast({
+          title: "Invalid Photos",
+          messages: ["Two distinct event photos are required."],
+          severity: "error",
+        });
+        setLoading(false);
+        return;
+      }
+
       const reportData = {
         eventid: id,
         summary: formData.eventSummary,
@@ -225,6 +318,7 @@ export default function EventReportForm({
         prizesBreakdown: formData.prizesBreakdown || "N/A",
         winners: formData.winnersDetails || "N/A",
         photosLink: formData.mediaLink,
+        photos: [photo1Url, photo2Url],
         feedbackCc: formData.feedback || "N/A",
         feedbackCollege: formData.feedback || "N/A",
         submittedBy: formData.submittedBy,
@@ -456,6 +550,30 @@ export default function EventReportForm({
                     autoComplete="off"
                   />
                 )}
+              />
+            </Grid>
+            <Grid size={12} sx={{ mt: 2 }}>
+              <FileUpload
+                type="image"
+                name="photo1"
+                label="Event Photo 1*"
+                control={control}
+                maxFiles={1}
+                maxSizeMB={20}
+                warnSizeMB={0.3}
+                shape="square"
+              />
+            </Grid>
+            <Grid size={12} sx={{ mt: 2 }}>
+              <FileUpload
+                type="image"
+                name="photo2"
+                label="Event Photo 2*"
+                control={control}
+                maxFiles={1}
+                maxSizeMB={20}
+                warnSizeMB={0.3}
+                shape="square"
               />
             </Grid>
             <Grid size={12} sx={{ mt: 2 }}>
