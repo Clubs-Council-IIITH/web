@@ -38,3 +38,20 @@ export function billsStateLabel(state) {
 export function locationLabel(location) {
   return { name: locationMap[location] };
 }
+
+export function getMergedLocations(event) {
+  const locations = [];
+  if (event?.mode === "online" || event?.mode === "hybrid") {
+    locations.push("Online");
+  }
+  if (event?.mode !== "online" && event?.location?.length) {
+    event.location.forEach((venue) => {
+      locations.push(
+        venue === "other"
+          ? event.otherLocation || "Other"
+          : locationLabel(venue)?.name || "Unknown",
+      );
+    });
+  }
+  return locations;
+}
